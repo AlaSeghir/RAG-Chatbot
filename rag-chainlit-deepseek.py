@@ -24,7 +24,8 @@ OPENAI_API_KEY = openai_key
 embedding = OpenAIEmbeddings(openai_api_key=OPENAI_API_KEY)
 
 llm = OllamaLLM(
-    model="gemma3:4b"
+    model="gemma3:12b",
+    base_url="http://ollama:11434"
 )
 
 @cl.on_chat_start

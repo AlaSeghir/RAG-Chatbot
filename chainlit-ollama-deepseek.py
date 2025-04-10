@@ -8,7 +8,7 @@ from langchain_ollama import OllamaLLM
 # Using localhost:11434 as Ollama's default endpoint
 client = AsyncOpenAI(
     api_key="ollama",
-    base_url="http://localhost:11434/v1/"
+    base_url="http://ollama:11434/v1/"
     )
 
 

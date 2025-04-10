@@ -23,7 +23,7 @@ embedding = OpenAIEmbeddings(openai_api_key=OPENAI_API_KEY, model="text-embeddin
 EXPORT_TYPE = ExportType.DOC_CHUNKS
 
 # Directory containing the PDFs
-PDF_DIR = r"C:\Users\hamdi\chainlit\data"
+PDF_DIR = "./data"
 
 def create_vector_database():
     all_documents = []
