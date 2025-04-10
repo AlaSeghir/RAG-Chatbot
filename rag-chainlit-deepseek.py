@@ -1,57 +1,55 @@
 import os
-
 from typing import Iterable
 from langchain_core.documents import Document as LCDocument
 from langchain.prompts import ChatPromptTemplate
-from langchain_huggingface.embeddings import HuggingFaceEmbeddings
 from langchain.schema.runnable import Runnable, RunnablePassthrough, RunnableConfig
 from langchain.schema import StrOutputParser
 from langchain.callbacks.base import BaseCallbackHandler
 from langchain_ollama import OllamaLLM
 from langchain_qdrant import QdrantVectorStore
-from langchain_ollama import OllamaLLM
 import chainlit as cl
-
-
-
-# bring in our QDRANT_URL_LOCALHOST
+from langchain.embeddings import OpenAIEmbeddings
 from dotenv import load_dotenv
-load_dotenv()
 
+load_dotenv()
 
 qdrant_url = os.getenv("QDRANT_URL_LOCALHOST")
 
+openai_key = os.getenv("OPENAI_API_KEY")
 
+# Set your OpenAI API key
+OPENAI_API_KEY = openai_key
 
-
-# Select the embedding model
-EMBED_MODEL_ID = "sentence-transformers/all-MiniLM-L6-v2"
-
+# Create an instance of OpenAIEmbeddings
+embedding = OpenAIEmbeddings(openai_api_key=OPENAI_API_KEY)
 
 llm = OllamaLLM(
     model="gemma3:4b"
 )
 
-
 @cl.on_chat_start
 async def on_chat_start():
-    template = """Answer the question based only on the following context:
+    template = """Odgovori na sledeće pitanje na osnovu samo datog konteksta:
 
     {context}
 
-    Question: {question}
-    """
+    Pitanje: {question}
+
+Molim te, pruži odgovor na srpskom jeziku koristeći isključivo latinicu, vodeći računa o preciznosti, jasnoći i gramatičkoj ispravnosti.
+"""
     prompt = ChatPromptTemplate.from_template(template)
 
     def format_docs(docs):
         return "\n\n".join([d.page_content for d in docs])
-
-    embedding = HuggingFaceEmbeddings(model_name=EMBED_MODEL_ID)
     
-    vectorstore = QdrantVectorStore.from_existing_collection(embedding=embedding, collection_name="rag", url = qdrant_url)
+    # Use the previously created OpenAIEmbeddings instance without reassigning it:
+    vectorstore = QdrantVectorStore.from_existing_collection(
+        embedding=embedding,
+        collection_name="rag",
+        url=qdrant_url
+    )
     
     retriever = vectorstore.as_retriever()
-
 
     runnable = (
         {"context": retriever | format_docs, "question": RunnablePassthrough()}
@@ -61,8 +59,7 @@ async def on_chat_start():
     )
 
     cl.user_session.set("runnable", runnable)
-    
-    
+
 @cl.on_message
 async def on_message(message: cl.Message):
     runnable = cl.user_session.get("runnable")  # type: Runnable
@@ -73,19 +70,18 @@ async def on_message(message: cl.Message):
         Callback handler for handling the retriever and LLM processes.
         Used to post the sources of the retrieved documents as a Chainlit element.
         """
-
         def __init__(self, msg: cl.Message):
-            BaseCallbackHandler.__init__(self)
+            super().__init__()
             self.msg = msg
             self.sources = set()  # To store unique pairs
 
         def on_retriever_end(self, documents, *, run_id, parent_run_id, **kwargs):
             for d in documents:
                 source_page_pair = (d.metadata['source'], d.metadata['page'])
-                self.sources.add(source_page_pair)  # Add unique pairs to the set
+                self.sources.add(source_page_pair)
 
         def on_llm_end(self, response, *, run_id, parent_run_id, **kwargs):
-            if len(self.sources):
+            if self.sources:
                 sources_text = "\n".join([f"{source}#page={page}" for source, page in self.sources])
                 self.msg.elements.append(
                     cl.Text(name="Sources", content=sources_text, display="inline")
