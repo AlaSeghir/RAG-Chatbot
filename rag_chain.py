@@ -11,6 +11,7 @@ from langchain_ollama import OllamaLLM
 from langchain_qdrant import QdrantVectorStore
 from langchain_ollama import OllamaLLM
 import chainlit as cl
+from langchain.embeddings import OpenAIEmbeddings
 
 # bring in our QDRANT_URL_LOCALHOST
 from dotenv import load_dotenv
@@ -20,12 +21,18 @@ load_dotenv()
 qdrant_url = os.getenv("QDRANT_URL_LOCALHOST")
 
 
-# Select the embedding model
-EMBED_MODEL_ID = "sentence-transformers/all-MiniLM-L6-v2"
+openai_key = os.getenv("OPENAI_API_KEY")
+
+# Set your OpenAI API key
+OPENAI_API_KEY = openai_key
+
+# Create an instance of OpenAIEmbeddings
+embedding = OpenAIEmbeddings(openai_api_key=OPENAI_API_KEY)
+
 
 
 llm = OllamaLLM(
-    model="gemma3:4b",
+    model="gemma3:12b",
     base_url="http://ollama:11434"
 )
 
@@ -44,7 +51,6 @@ async def get_rag_response(question: str) -> str:
 
     prompt = ChatPromptTemplate.from_template(template)
 
-    embedding = HuggingFaceEmbeddings(model_name=EMBED_MODEL_ID)
     vectorstore = QdrantVectorStore.from_existing_collection(
         embedding=embedding,
         collection_name="rag",
